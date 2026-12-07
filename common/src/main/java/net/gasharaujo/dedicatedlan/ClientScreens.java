@@ -58,7 +58,7 @@ final class ClientScreens {
     void tick() {
         var minecraft = Minecraft.getInstance();
         if (buttonScreen != null) {
-            if (minecraft.screen == buttonScreen) {
+            if (ScreenAccess.current(minecraft) == buttonScreen) {
                 updateButton();
             } else {
                 buttonScreen = null;
@@ -121,8 +121,8 @@ final class ClientScreens {
         try {
             Settings settings = Settings.load(instance);
             if (!settings.eulaAccepted()) {
-                minecraft.setScreen(new ConfirmScreen(accepted -> {
-                    minecraft.setScreen(parent);
+                ScreenAccess.show(minecraft, new ConfirmScreen(accepted -> {
+                    ScreenAccess.show(minecraft, parent);
                     if (accepted) {
                         try {
                             Settings.acceptEula(instance);
@@ -147,7 +147,7 @@ final class ClientScreens {
             var mods = Platform.mods();
             ProgressScreen progress = new ProgressScreen(false);
             progress.progressStartNoAbort(text("progress"));
-            minecraft.setScreen(progress);
+            ScreenAccess.show(minecraft, progress);
             var result = session.start(world, settings, mods, () -> {
                 try (var access = source.validateAndCreateAccess(summary.getLevelId())) {
                     Platform.prepareWorld(path, world.hostId());
@@ -178,7 +178,7 @@ final class ClientScreens {
         Minecraft minecraft = Minecraft.getInstance();
         DedicatedLan.LOG.error("Dedicated on LAN could not open the world", error);
         String message = error.getMessage();
-        minecraft.setScreen(new AlertScreen(() -> minecraft.setScreen(parent), text("error"),
+        ScreenAccess.show(minecraft, new AlertScreen(() -> ScreenAccess.show(minecraft, parent), text("error"),
                 Component.literal(message == null ? error.toString() : message)));
     }
 

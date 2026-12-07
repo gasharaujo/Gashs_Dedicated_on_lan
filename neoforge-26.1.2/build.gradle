@@ -5,6 +5,9 @@ plugins {
 
 apply from: '../shared.gradle'
 
+sourceSets.main.java.srcDir('../modern/src/main/java')
+sourceSets.main.java.srcDir('../legacy-screen/src/main/java')
+
 neoForge {
     version = loader_version
 }

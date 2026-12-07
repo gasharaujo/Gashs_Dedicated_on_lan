@@ -1,6 +1,6 @@
 # Gash's Dedicated on Lan
 
-Mod de **Gasharaujo** para Forge 1.20.1 e NeoForge 1.21.1 e 26.1.2.
+Mod de **Gasharaujo** para Forge 1.20.1 e NeoForge 1.21.1, 26.1.2 e 26.3.
 
 Na seleção de mundos, selecione um save e clique em **Dedicated and connect**. No primeiro uso, aceite a [EULA do Minecraft](https://www.minecraft.net/eula) para baixar e instalar o servidor correspondente à versão do loader da instância. O servidor carrega o save diretamente da pasta `saves` e o cliente entra assim que ele estiver pronto.
 
@@ -31,3 +31,8 @@ Cada versão tem seu próprio Gradle Wrapper. Entre na pasta da versão e execut
 | `forge-1.20.1` | 17 |
 | `neoforge-1.21.1` | 21 |
 | `neoforge-26.1.2` | 25 |
+| `neoforge-26.3` | 25 |
+
+## Atualizar as instâncias de teste
+
+Após compilar as quatro versões, execute `.\tools\Update-TestInstances.ps1` na raiz do projeto. O script instala e confere cada JAR na pasta `mods` do perfil correspondente no CurseForge. As builds anteriores são movidas para `gash-dedicated/jar-backups` no perfil.

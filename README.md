@@ -18,7 +18,7 @@ O primeiro uso cria `config/gashs_dedicated_on_lan.properties` na instância. Ed
 | `excluded-mods` | vazio | IDs ou nomes de arquivos separados por vírgulas. Use para mods de cliente que o loader não identifica como exclusivos do cliente. |
 | `eula-accepted` | `false` | Registra o aceite da EULA. |
 
-O diretório `gash-dedicated/<loader-versão>/` dentro da instância guarda a instalação e o log `dedicated.log`. A pasta `mods` do servidor é sincronizada a cada início. Para acrescentar JARs exclusivos do servidor, use `server-mods` nesse mesmo diretório. Os arquivos iniciais de configuração são copiados da instância, e os arquivos do servidor podem ser editados de forma independente. O servidor precisa de versões compatíveis dos mods que adicionam conteúdo ao save.
+O diretório `gash-dedicated/<loader-versão>/` dentro da instância guarda a instalação e o log `dedicated.log`. A pasta `mods` do servidor é sincronizada a cada início, incluindo os JARs de bibliotecas do loader. Para acrescentar JARs exclusivos do servidor, use `server-mods` nesse mesmo diretório. Os arquivos iniciais de configuração são copiados da instância, e os arquivos do servidor podem ser editados de forma independente. O servidor precisa de versões compatíveis dos mods que adicionam conteúdo ao save.
 
 O mod não exige integrações nem bibliotecas adicionais.
 

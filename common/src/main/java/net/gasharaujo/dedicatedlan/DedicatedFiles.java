@@ -18,11 +18,13 @@ import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
 final class DedicatedFiles {
     private static final List<String> SERVER_CONFIG = List.of("config", "defaultconfigs", "kubejs", "scripts",
             "global_packs", "openloader");
+    private static final Set<String> LIBRARY_TYPES = Set.of("LIBRARY", "GAMELIBRARY", "LANGPROVIDER");
 
     private DedicatedFiles() {}
 
@@ -30,8 +32,10 @@ final class DedicatedFiles {
         Path target = directory.resolve("mods");
         Files.createDirectories(target);
         Set<String> installed = new HashSet<>();
+        Set<String> discovered = new HashSet<>();
         for (ModJar mod : mods) {
             String filename = mod.path().getFileName().toString();
+            discovered.add(filename);
             if (!mod.ids().contains(DedicatedLan.ID)
                     && (mod.clientOnly() || excluded.contains(filename) || mod.ids().stream().anyMatch(excluded::contains))) {
                 continue;
@@ -48,6 +52,7 @@ final class DedicatedFiles {
                 copyMod(target, installed, file);
             }
         }
+        copyLoaderLibraries(instance.resolve("mods"), target, discovered, installed, excluded);
         try (Stream<Path> files = Files.list(target)) {
             for (Path file : files.filter(path -> isJar(path) && Files.isRegularFile(path)).toList()) {
                 if (!installed.contains(file.getFileName().toString())) {
@@ -74,6 +79,34 @@ final class DedicatedFiles {
                     }
                 }
             }
+        }
+    }
+
+    private static void copyLoaderLibraries(Path source, Path target, Set<String> discovered, Set<String> installed,
+            Set<String> excluded) throws IOException {
+        if (!Files.isDirectory(source)) {
+            return;
+        }
+        // The mod list can report nested mods without reporting the library JAR that contains them.
+        try (Stream<Path> files = Files.list(source)) {
+            for (Path file : files.filter(path -> Files.isRegularFile(path) && isJar(path)).toList()) {
+                String name = file.getFileName().toString();
+                if (!discovered.contains(name) && !installed.contains(name) && !excluded.contains(name)
+                        && isLoaderLibrary(file)) {
+                    copyMod(target, installed, file);
+                }
+            }
+        }
+    }
+
+    private static boolean isLoaderLibrary(Path file) {
+        try (JarFile jar = new JarFile(file.toFile(), false)) {
+            var manifest = jar.getManifest();
+            String type = manifest == null ? null : manifest.getMainAttributes().getValue("FMLModType");
+            return type != null && LIBRARY_TYPES.contains(type);
+        } catch (IOException invalidJar) {
+            DedicatedLan.LOG.debug("Could not inspect the manifest of {}", file, invalidJar);
+            return false;
         }
     }
 

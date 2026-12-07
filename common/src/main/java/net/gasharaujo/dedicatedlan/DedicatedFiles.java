@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -80,6 +81,7 @@ final class DedicatedFiles {
         Path file = directory.resolve("server.properties");
         Properties values = Settings.read(file);
         values.putIfAbsent("online-mode", "true");
+        values.putIfAbsent("white-list", "false");
         values.setProperty("server-ip", "");
         values.setProperty("server-port", Integer.toString(port));
         values.setProperty("motd", DedicatedLan.lanName(world.name()));
@@ -90,39 +92,69 @@ final class DedicatedFiles {
         values.setProperty("pause-when-empty-seconds", "0");
         Settings.write(file, values);
         Files.writeString(directory.resolve("eula.txt"), "eula=true\n");
-        configureOperator(directory.resolve("ops.json"), world, Boolean.parseBoolean(values.getProperty("online-mode")));
+        boolean online = Boolean.parseBoolean(values.getProperty("online-mode"));
+        UUID host = online ? world.hostId() : UUID.nameUUIDFromBytes(
+                ("OfflinePlayer:" + world.hostName()).getBytes(StandardCharsets.UTF_8));
+        JsonObject profile = new JsonObject();
+        profile.addProperty("uuid", host.toString());
+        profile.addProperty("name", world.hostName());
+        if (Boolean.parseBoolean(values.getProperty("white-list"))) {
+            allowHost(directory.resolve("whitelist.json"), profile, host);
+        }
+        configureOperator(directory.resolve("ops.json"), profile, host, world.commands());
     }
 
-    private static void configureOperator(Path file, DedicatedSession.World world, boolean online) throws IOException {
-        UUID host = online ? world.hostId() : UUID.nameUUIDFromBytes(
-                ("OfflinePlayer:" + world.hostName()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        JsonArray ops = new JsonArray();
-        if (Files.isRegularFile(file)) {
-            try (Reader reader = Files.newBufferedReader(file)) {
-                JsonElement stored = JsonParser.parseReader(reader);
-                if (stored.isJsonArray()) {
-                    ops = stored.getAsJsonArray();
-                }
+    private static void allowHost(Path file, JsonObject profile, UUID host) throws IOException {
+        JsonArray whitelist = readPlayers(file);
+        for (JsonElement entry : whitelist) {
+            if (matchesPlayer(entry, host)) {
+                return;
             }
         }
+        whitelist.add(profile);
+        writePlayers(file, whitelist);
+    }
+
+    private static void configureOperator(Path file, JsonObject profile, UUID host, boolean commands) throws IOException {
+        JsonArray ops = readPlayers(file);
         // The saved world's command setting controls the host's privileges for this session.
         for (int index = ops.size() - 1; index >= 0; index--) {
-            JsonElement entry = ops.get(index);
-            if (entry.isJsonObject() && entry.getAsJsonObject().has("uuid")
-                    && host.toString().equalsIgnoreCase(entry.getAsJsonObject().get("uuid").getAsString())) {
+            if (matchesPlayer(ops.get(index), host)) {
                 ops.remove(index);
             }
         }
-        if (world.commands()) {
-            JsonObject op = new JsonObject();
-            op.addProperty("uuid", host.toString());
-            op.addProperty("name", world.hostName());
+        if (commands) {
+            JsonObject op = profile.deepCopy();
             op.addProperty("level", 4);
             op.addProperty("bypassesPlayerLimit", false);
             ops.add(op);
         }
+        writePlayers(file, ops);
+    }
+
+    private static boolean matchesPlayer(JsonElement entry, UUID host) {
+        if (!entry.isJsonObject()) {
+            return false;
+        }
+        JsonElement id = entry.getAsJsonObject().get("uuid");
+        return id != null && id.isJsonPrimitive() && host.toString().equalsIgnoreCase(id.getAsString());
+    }
+
+    private static JsonArray readPlayers(Path file) throws IOException {
+        if (Files.isRegularFile(file)) {
+            try (Reader reader = Files.newBufferedReader(file)) {
+                JsonElement stored = JsonParser.parseReader(reader);
+                if (stored.isJsonArray()) {
+                    return stored.getAsJsonArray();
+                }
+            }
+        }
+        return new JsonArray();
+    }
+
+    private static void writePlayers(Path file, JsonArray players) throws IOException {
         try (Writer writer = Files.newBufferedWriter(file)) {
-            new GsonBuilder().setPrettyPrinting().create().toJson(ops, writer);
+            new GsonBuilder().setPrettyPrinting().create().toJson(players, writer);
         }
     }
 

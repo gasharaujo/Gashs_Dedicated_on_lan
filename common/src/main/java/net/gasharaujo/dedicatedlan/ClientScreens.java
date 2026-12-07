@@ -45,8 +45,7 @@ final class ClientScreens {
             return;
         }
         int y = screen.height - 83;
-        screen.children().stream().filter(AbstractSelectionList.class::isInstance).findFirst()
-                .ifPresent(list -> Platform.reserveSlot(screen, (AbstractSelectionList<?>) list, y - 4));
+        reserveButtonRow(screen, y);
         buttonScreen = screen;
         button = Button.builder(text("start"), pressed -> click(screen))
                 .bounds(screen.width / 2 - 100, y, 200, 20).build();
@@ -68,16 +67,9 @@ final class ClientScreens {
 
     void tick() {
         var minecraft = Minecraft.getInstance();
-        if (buttonScreen != null) {
-            if (ScreenAccess.current(minecraft) == buttonScreen) {
-                updateButton();
-            } else {
-                buttonScreen = null;
-                button = null;
-                reconnectButton = null;
-                shownWorld = null;
-                shownServer = null;
-            }
+        // Some Minecraft versions reuse the same widgets when returning to a screen.
+        if (buttonScreen != null && ScreenAccess.current(minecraft) == buttonScreen) {
+            updateButton();
         }
         if (pending == null) {
             return;
@@ -101,8 +93,11 @@ final class ClientScreens {
         shownWorld = world;
         boolean canClose = active != null && reconnectButton != null;
         button.setX(buttonScreen.width / 2 - (canClose ? 154 : 100));
+        button.setY(buttonScreen.height - 83);
         button.setWidth(canClose ? 150 : 200);
         if (reconnectButton != null) {
+            reconnectButton.setX(buttonScreen.width / 2 + 4);
+            reconnectButton.setY(buttonScreen.height - 83);
             reconnectButton.visible = canClose;
             reconnectButton.active = canClose;
         }
@@ -153,6 +148,7 @@ final class ClientScreens {
         ScreenAccess.show(minecraft, progress);
         pending = new Pending<>(parent, progress, session.close(active), () -> "saving", "error.close", ignored -> {
             ScreenAccess.show(minecraft, parent);
+            reserveButtonRow(parent, parent.height - 83);
             worldList(parent).ifPresent(WorldSelectionList::reloadWorldList);
         });
     }
@@ -199,6 +195,11 @@ final class ClientScreens {
         } catch (Exception error) {
             showError(parent, "error", error);
         }
+    }
+
+    private static void reserveButtonRow(Screen screen, int y) {
+        screen.children().stream().filter(AbstractSelectionList.class::isInstance).findFirst()
+                .ifPresent(list -> Platform.reserveSlot(screen, (AbstractSelectionList<?>) list, y - 4));
     }
 
     private static Optional<WorldSelectionList> worldList(Screen screen) {

@@ -137,6 +137,13 @@ final class DedicatedFiles {
         configureOperator(directory.resolve("ops.json"), profile, host, world.commands());
     }
 
+    static void changePort(Path directory, int port) throws IOException {
+        Path file = directory.resolve("server.properties");
+        Properties values = Settings.read(file);
+        values.setProperty("server-port", Integer.toString(port));
+        Settings.write(file, values);
+    }
+
     private static void allowHost(Path file, JsonObject profile, UUID host) throws IOException {
         JsonArray whitelist = readPlayers(file);
         for (JsonElement entry : whitelist) {

@@ -16,18 +16,21 @@ import net.minecraft.world.level.storage.LevelSummary;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 final class ClientScreens {
     private final Path instance;
     private final DedicatedSession session;
     private Screen buttonScreen;
     private Button button;
+    private Button reconnectButton;
     private LevelSummary shownWorld;
     private DedicatedSession.Endpoint shownServer;
-    private Pending pending;
+    private Pending<?> pending;
 
     ClientScreens(Path instance, ServerDistribution distribution) {
         this.instance = instance;
@@ -52,6 +55,14 @@ final class ClientScreens {
         shownWorld = null;
         shownServer = null;
         add.accept(button);
+        reconnectButton = null;
+        if (screen instanceof SelectWorldScreen) {
+            reconnectButton = Button.builder(text("connect"), pressed -> reconnect(screen))
+                    .bounds(screen.width / 2 + 4, y, 150, 20).build();
+            reconnectButton.visible = false;
+            reconnectButton.active = false;
+            add.accept(reconnectButton);
+        }
         updateButton();
     }
 
@@ -63,6 +74,7 @@ final class ClientScreens {
             } else {
                 buttonScreen = null;
                 button = null;
+                reconnectButton = null;
                 shownWorld = null;
                 shownServer = null;
             }
@@ -71,16 +83,12 @@ final class ClientScreens {
             return;
         }
         var request = pending;
-        request.progress().progressStage(text(session.stage()));
+        request.progress().progressStage(text(request.stage().get()));
         if (!request.result().isDone()) {
             return;
         }
         pending = null;
-        try {
-            Platform.connect(request.parent(), request.result().join());
-        } catch (CompletionException error) {
-            showError(request.parent(), error.getCause());
-        }
+        request.finish();
     }
 
     private void updateButton() {
@@ -91,11 +99,22 @@ final class ClientScreens {
         }
         shownServer = active;
         shownWorld = world;
+        boolean canClose = active != null && reconnectButton != null;
+        button.setX(buttonScreen.width / 2 - (canClose ? 154 : 100));
+        button.setWidth(canClose ? 150 : 200);
+        if (reconnectButton != null) {
+            reconnectButton.visible = canClose;
+            reconnectButton.active = canClose;
+        }
         if (active != null) {
-            button.setMessage(text("connect"));
+            button.setMessage(text(canClose ? "close" : "connect"));
             button.visible = true;
             button.active = true;
-            button.setTooltip(Tooltip.create(Component.literal(active.worldName())));
+            Tooltip worldTooltip = Tooltip.create(Component.literal(active.worldName()));
+            button.setTooltip(worldTooltip);
+            if (canClose) {
+                reconnectButton.setTooltip(Tooltip.create(Component.literal(active.worldName())));
+            }
             return;
         }
         button.setMessage(text("start"));
@@ -107,13 +126,35 @@ final class ClientScreens {
     private void click(Screen parent) {
         var active = session.running();
         if (active != null) {
-            Platform.connect(parent, active);
+            if (parent instanceof SelectWorldScreen) {
+                close(parent, active);
+            } else {
+                Platform.connect(parent, active);
+            }
             return;
         }
         LevelSummary summary = selected(parent);
         if (eligible(summary)) {
             start(parent, summary);
         }
+    }
+
+    private void reconnect(Screen parent) {
+        var active = session.running();
+        if (active != null) {
+            Platform.connect(parent, active);
+        }
+    }
+
+    private void close(Screen parent, DedicatedSession.Endpoint active) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ProgressScreen progress = new ProgressScreen(false);
+        progress.progressStartNoAbort(text("closing"));
+        ScreenAccess.show(minecraft, progress);
+        pending = new Pending<>(parent, progress, session.close(active), () -> "saving", "error.close", ignored -> {
+            ScreenAccess.show(minecraft, parent);
+            worldList(parent).ifPresent(WorldSelectionList::reloadWorldList);
+        });
     }
 
     private void start(Screen parent, LevelSummary summary) {
@@ -128,7 +169,7 @@ final class ClientScreens {
                             Settings.acceptEula(instance);
                             start(parent, summary);
                         } catch (IOException error) {
-                            showError(parent, error);
+                            showError(parent, "error", error);
                         }
                     }
                 }, text("eula.title"), text("eula.body"), text("eula.accept"), text("cancel")));
@@ -153,16 +194,20 @@ final class ClientScreens {
                     Platform.prepareWorld(path, world.hostId());
                 }
             });
-            pending = new Pending(parent, progress, result);
+            pending = new Pending<>(parent, progress, result, session::stage, "error",
+                    endpoint -> Platform.connect(parent, endpoint));
         } catch (Exception error) {
-            showError(parent, error);
+            showError(parent, "error", error);
         }
     }
 
-    private static LevelSummary selected(Screen screen) {
+    private static Optional<WorldSelectionList> worldList(Screen screen) {
         return screen.children().stream().filter(WorldSelectionList.class::isInstance)
-                .map(WorldSelectionList.class::cast).findFirst()
-                .flatMap(WorldSelectionList::getSelectedOpt).map(Platform::summary).orElse(null);
+                .map(WorldSelectionList.class::cast).findFirst();
+    }
+
+    private static LevelSummary selected(Screen screen) {
+        return worldList(screen).flatMap(WorldSelectionList::getSelectedOpt).map(Platform::summary).orElse(null);
     }
 
     private static boolean eligible(LevelSummary summary) {
@@ -174,13 +219,22 @@ final class ClientScreens {
         return Component.translatable("screen." + DedicatedLan.ID + "." + name);
     }
 
-    private static void showError(Screen parent, Throwable error) {
+    private static void showError(Screen parent, String title, Throwable error) {
         Minecraft minecraft = Minecraft.getInstance();
-        DedicatedLan.LOG.error("Dedicated on LAN could not open the world", error);
+        DedicatedLan.LOG.error("Dedicated on LAN action failed", error);
         String message = error.getMessage();
-        ScreenAccess.show(minecraft, new AlertScreen(() -> ScreenAccess.show(minecraft, parent), text("error"),
+        ScreenAccess.show(minecraft, new AlertScreen(() -> ScreenAccess.show(minecraft, parent), text(title),
                 Component.literal(message == null ? error.toString() : message)));
     }
 
-    private record Pending(Screen parent, ProgressScreen progress, CompletableFuture<DedicatedSession.Endpoint> result) {}
+    private record Pending<T>(Screen parent, ProgressScreen progress, CompletableFuture<T> result,
+                              Supplier<String> stage, String errorTitle, Consumer<T> onSuccess) {
+        void finish() {
+            try {
+                onSuccess.accept(result.join());
+            } catch (CompletionException error) {
+                showError(parent, errorTitle, error.getCause());
+            }
+        }
+    }
 }

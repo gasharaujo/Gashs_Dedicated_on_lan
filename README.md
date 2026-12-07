@@ -4,7 +4,9 @@ Mod de **Gasharaujo** para Forge 1.20.1 e NeoForge 1.21.1, 26.1.2 e 26.3.
 
 Na seleção de mundos, selecione um save e clique em **Dedicated and connect**. No primeiro uso, aceite a [EULA do Minecraft](https://www.minecraft.net/eula) para baixar e instalar o servidor correspondente à versão do loader da instância. O servidor carrega o save diretamente da pasta `saves` e o cliente entra assim que ele estiver pronto.
 
-Ao desconectar, o servidor continua rodando. Use **Connect to Dedicated** na seleção de mundos ou em **Multijogador** para voltar. Os outros jogadores na rede local podem entrar pela lista de LAN ou usar o IP da máquina que iniciou o servidor e a porta registrada em `server.properties`. O servidor exige autenticação do Minecraft por padrão. Se `white-list` estiver ativada em `server.properties`, o anfitrião é incluído na lista automaticamente.
+Ao desconectar, o servidor continua rodando. Use **Connect to Dedicated** na seleção de mundos ou em **Multijogador** para voltar. Enquanto o dedicado estiver ativo, **Close server** na seleção de mundos salva e encerra o servidor desse mundo.
+
+O servidor tenta a porta TCP `25565` e segue para `25566`, `25567` e assim por diante quando encontra uma porta ocupada. Os outros jogadores na rede local podem entrar pela lista de LAN ou usar o IP da máquina que iniciou o servidor e a porta escolhida, registrada em `server.properties`. O servidor exige autenticação do Minecraft por padrão. Se `white-list` estiver ativada em `server.properties`, o anfitrião é incluído na lista automaticamente.
 
 Ao fechar o cliente que iniciou o servidor, o servidor salva o mundo e encerra. Depois disso o save pode ser aberto normalmente no singleplayer. Para mundos que precisam de atualização ou conversão, abra-os primeiro com o Minecraft.
 

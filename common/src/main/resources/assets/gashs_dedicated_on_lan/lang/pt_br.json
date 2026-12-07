@@ -1,6 +1,10 @@
 {
   "screen.gashs_dedicated_on_lan.start": "Dedicated and connect",
   "screen.gashs_dedicated_on_lan.connect": "Conectar ao dedicado",
+  "screen.gashs_dedicated_on_lan.close": "Close server",
+  "screen.gashs_dedicated_on_lan.closing": "Fechando o servidor dedicado",
+  "screen.gashs_dedicated_on_lan.saving": "Salvando o mundo",
+  "screen.gashs_dedicated_on_lan.error.close": "Não foi possível fechar o servidor dedicado",
   "screen.gashs_dedicated_on_lan.unavailable": "Abra ou atualize o mundo normalmente antes de iniciar um servidor dedicado.",
   "screen.gashs_dedicated_on_lan.eula.title": "EULA do servidor Minecraft",
   "screen.gashs_dedicated_on_lan.eula.body": "Para executar o servidor do Minecraft, aceite a EULA em https://www.minecraft.net/eula.",
